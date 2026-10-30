@@ -12,6 +12,7 @@ import ContentStudio from "@/pages/content-studio";
 import Login from "@/pages/login";
 import { DemoModeProvider } from "@/components/DemoMode";
 import ClientReportPage from "@/pages/client-report";
+import GrowthInvestmentBrief from "@/pages/growth-investment-brief";
 
 type AuthStatus = { authenticated: boolean };
 
@@ -20,6 +21,7 @@ function AppRouter() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/analysis/:id" component={AnalysisPage} />
+      <Route path="/analysis/:id/brief" component={GrowthInvestmentBrief} />
       <Route path="/analysis/:id/content" component={ContentStudio} />
       <Route path="/history" component={History} />
       <Route component={NotFound} />

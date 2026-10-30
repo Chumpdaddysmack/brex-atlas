@@ -31,6 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
+      {import.meta.env.VITE_PRIVATE_PREVIEW_API && <div role="note" className="bg-amber-50 text-amber-950 text-xs text-center px-4 py-2">Private MG Financial preview · Report navigation only · Edits, generation, exports and other companies are disabled</div>}
       <header className="border-b border-border bg-background/80 backdrop-blur sticky top-0 z-40">
         <div className="mx-auto max-w-6xl px-6 h-14 flex items-center justify-between">
           {demo ? <Logo className="h-6" /> : <Link href="/" data-testid="link-home">

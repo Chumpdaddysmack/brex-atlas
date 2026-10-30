@@ -1,6 +1,9 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
-const API_BASE = "__PORT_5050__".startsWith("__") ? "" : "__PORT_5050__";
+// Only the separately built private QA preview sets this value.
+const PREVIEW_API = import.meta.env.VITE_PRIVATE_PREVIEW_API as string | undefined;
+const API_BASE = PREVIEW_API || ("__PORT_5050__".startsWith("__") ? "" : "__PORT_5050__");
+const API_CREDENTIALS = PREVIEW_API ? "omit" : "include";
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
@@ -30,7 +33,7 @@ export async function apiRequest(
     method,
     headers: data ? { "Content-Type": "application/json" } : {},
     body: data ? JSON.stringify(data) : undefined,
-    credentials: "include", // send session cookie
+    credentials: API_CREDENTIALS, // production keeps its existing session gate
   });
 
   await throwIfResNotOk(res);
@@ -44,7 +47,7 @@ export const getQueryFn: <T>(options: {
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
     const res = await fetch(`${API_BASE}${queryKey.join("/")}`, {
-      credentials: "include", // send session cookie
+      credentials: API_CREDENTIALS,
     });
 
     if (unauthorizedBehavior === "returnNull" && res.status === 401) {

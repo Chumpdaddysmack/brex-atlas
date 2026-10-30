@@ -63,6 +63,7 @@ import { PACKAGE_SCOPE_NOTE, packageMonthlyLabel, packageRange, packageSavingsRa
 import { TierAssessmentPanel } from "@/components/TierAssessment";
 import { ReportSharing } from "@/components/ReportSharing";
 import { ExecutiveSummary } from "@/components/ExecutiveSummary";
+import { useReportSection, revealReportSection } from "@/lib/report-navigation";
 
 const STEPS = [
   { key: "extracting", label: "Website teardown", icon: ScanSearch, min: 0 },
@@ -199,6 +200,9 @@ export default function AnalysisPage() {
   const id = params?.id;
   const { demo } = useDemoMode();
   const { toast } = useToast();
+  const section = useReportSection();
+  const targetTab = section === "channels" ? "strategy" : ["recommendation","roadmap","approval"].includes(section) ? "sow" : "overview";
+  const [reportTab, setReportTab] = useState(targetTab);
 
   const q = useQuery<Analysis>({
     queryKey: ["/api/analyses", id],
@@ -207,6 +211,7 @@ export default function AnalysisPage() {
       return r.json();
     },
     enabled: !!id && !demo,
+    refetchOnMount: "always",
     refetchInterval: (query) => {
       const data = query.state.data as Analysis | undefined;
       if (!data) return 2000;
@@ -215,6 +220,13 @@ export default function AnalysisPage() {
   });
 
   const analysis = q.data;
+  useEffect(() => { setReportTab(targetTab); }, [section, id, targetTab]);
+  useEffect(() => {
+    if (!analysis || !section || reportTab !== targetTab) return;
+    const targets: Record<string,string> = {goal:"report-inputs",budget:"report-inputs",channels:"report-channel-mix",recommendation:"report-phases",roadmap:"report-phases",approval:"report-terms",competitors:"report-competitors"};
+    const frame = requestAnimationFrame(() => { if (targets[section]) revealReportSection(targets[section]); });
+    return () => cancelAnimationFrame(frame);
+  }, [analysis, section, reportTab, targetTab]);
 
   if (!id) return null;
   if (demo) return <DemoReport analysisId={id} />;
@@ -296,6 +308,7 @@ export default function AnalysisPage() {
             {analysis.budgetBand && <Badge variant="secondary">{analysis.budgetBand}</Badge>}
             {isDone && <AssumptionsDialog analysis={analysis} />}
             {isDone && <ReportSharing analysisId={analysis.id}/>}
+            {isDone && <Link href={`/analysis/${analysis.id}/brief`}><Button data-testid="button-growth-brief"><FileText className="h-4 w-4 mr-2" />Generate Growth Investment Brief</Button></Link>}
           </div>
         </div>
 
@@ -323,8 +336,14 @@ export default function AnalysisPage() {
         )}
 
         {/* Results — tabbed */}
+        {isDone && <Card id="report-inputs" className="p-5 space-y-2 scroll-mt-24" data-testid="report-inputs">
+          <h2 className="font-semibold">Report inputs</h2>
+          <p className="text-sm"><strong>Growth goal:</strong> {analysis.goals || "Not provided"}</p>
+          <p className="text-sm"><strong>Monthly budget:</strong> {analysis.budgetBand || "Not provided"}</p>
+          <p className="text-xs text-muted-foreground">Supplied intake values, not a forecast or final quote.</p>
+        </Card>}
         {(analysis.extraction || analysis.competitors || analysis.strategy || analysis.sow) && (
-          <Tabs defaultValue="overview" className="w-full">
+          <Tabs value={reportTab} onValueChange={setReportTab} className="w-full">
             <TabsList className="flex flex-wrap justify-start h-auto gap-1 w-full sm:grid sm:grid-cols-5 max-w-3xl">
               <TabsTrigger value="overview" data-testid="tab-overview">Overview</TabsTrigger>
               <TabsTrigger value="strategy" data-testid="tab-strategy">Strategy</TabsTrigger>
@@ -808,7 +827,7 @@ export function StrategySection({ strategy }: { strategy: Strategy }) {
       </div>
 
       {/* Channel mix */}
-      <div className="mt-4">
+      <div id="report-channel-mix" className="mt-4 scroll-mt-24">
         <div className="text-xs font-mono text-muted-foreground mb-2">CHANNEL MIX</div>
         <Card className="overflow-hidden">
           <table className="w-full text-sm">
@@ -963,7 +982,7 @@ function SOWSection({ sow, clientName }: { sow: SOW; clientName: string }) {
       <BrexVsMarketMatrix />
 
       {/* Phases */}
-      <div className="mb-6">
+      <div id="report-phases" className="mb-6 scroll-mt-24">
         <div className="text-xs font-mono text-muted-foreground mb-2">ENGAGEMENT PHASES</div>
         <p className="text-sm text-muted-foreground mb-4">Saved delivery phases below. Any 90-day plan is the on-ramp quarter; subsequent quarterly plans build on performance and agreed priorities.</p>
         <div className="grid md:grid-cols-2 gap-4">
@@ -1020,7 +1039,7 @@ function SOWSection({ sow, clientName }: { sow: SOW; clientName: string }) {
             ))}
           </ul>
         </Card>
-        <Card className="p-5">
+        <Card id="report-terms" className="p-5 scroll-mt-24">
           <div className="text-xs font-mono text-muted-foreground mb-2">TERMS</div>
           <ul className="space-y-2 text-sm">
             {sow.termsNotes?.map((v, i) => (

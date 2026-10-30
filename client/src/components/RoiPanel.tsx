@@ -54,9 +54,10 @@ function formatPct(n: number): string {
 export interface RoiPanelProps {
   planId: string;
   initialRoi?: RoiProjections;
+  autoCompute?: boolean;
 }
 
-export function RoiPanel({ planId, initialRoi }: RoiPanelProps) {
+export function RoiPanel({ planId, initialRoi, autoCompute = true }: RoiPanelProps) {
   const { toast } = useToast();
   const [roi, setRoi] = useState<RoiProjections | undefined>(initialRoi);
   const [loading, setLoading] = useState(!initialRoi);
@@ -70,10 +71,11 @@ export function RoiPanel({ planId, initialRoi }: RoiPanelProps) {
       setLoading(false);
       return;
     }
+    if (!autoCompute) { setRoi(undefined); setLoading(false); return; }
     // No cached ROI — request computation
     computeRoi(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planId]);
+  }, [planId, autoCompute]);
 
   async function computeRoi(force: boolean) {
     if (force) setRegenerating(true);

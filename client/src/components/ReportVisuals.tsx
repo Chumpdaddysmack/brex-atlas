@@ -30,7 +30,7 @@ function Empty({ label }: { label: string }) {
   return <div className="rv-empty"><Layers size={24} aria-hidden="true" /><div><strong>{label} isn’t available yet.</strong><p>This saved report does not contain enough structured data to draw it. No findings have been invented.</p></div></div>;
 }
 export function ReportDetails({ id, label, children }: { id: string; label: string; children: ReactNode }) {
-  return <details className="rv-original" data-testid={`details-${id}`}>
+  return <details id={`report-${id}`} className="rv-original scroll-mt-24" data-testid={`details-${id}`}>
     <summary data-testid={`toggle-details-${id}`}><span>{label}</span><ChevronDown size={16} aria-hidden="true" /></summary>
     <div className="pt-5">{children}</div>
   </details>;

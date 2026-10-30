@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useReportSection, revealReportSection } from "@/lib/report-navigation";
 import { useRoute, Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { EngagementTerms } from "@/components/EngagementTerms";
@@ -71,7 +72,8 @@ export default function ContentStudio() {
   const analysisId = params?.id;
   const { demo } = useDemoMode();
   const { toast } = useToast();
-  const [activeChannel, setActiveChannel] = useState<string>("blog");
+  const section = useReportSection();
+  const [activeChannel, setActiveChannel] = useState<string>(section === "financial" ? "roi" : "blog");
   const [selectedPiece, setSelectedPiece] = useState<ContentPiece | null>(null);
   const [pdfExporting, setPdfExporting] = useState(false);
   const [deckExporting, setDeckExporting] = useState(false);
@@ -105,6 +107,13 @@ export default function ContentStudio() {
     onError: (e: any) =>
       toast({ title: "Failed to start", description: e?.message ?? "Unknown error", variant: "destructive" }),
   });
+
+  useEffect(() => { if (section === "financial") setActiveChannel("roi"); }, [section, analysisId]);
+  useEffect(() => {
+    if (section !== "financial" || activeChannel !== "roi" || !planQ.data) return;
+    const frame = requestAnimationFrame(() => revealReportSection("report-financial"));
+    return () => cancelAnimationFrame(frame);
+  }, [section, activeChannel, planQ.data]);
 
   const piecesQ = useQuery<ContentPiece[]>({
     queryKey: ["/api/content-plans", planQ.data?.id, "pieces", activeChannel],
@@ -444,7 +453,9 @@ export default function ContentStudio() {
               </div>
 
               <TabsContent value="roi" className="mt-6">
-                <RoiPanel planId={plan!.id} initialRoi={planPayload?.roiProjections} />
+                <div id="report-financial" className="scroll-mt-24">
+                <RoiPanel planId={plan!.id} initialRoi={planPayload?.roiProjections} autoCompute={section !== "financial"} />
+                </div>
               </TabsContent>
 
               <TabsContent value="sitemap" className="mt-6">
