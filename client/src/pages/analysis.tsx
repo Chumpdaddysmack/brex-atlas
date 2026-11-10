@@ -7,6 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AppShell } from "@/components/AppShell";
+import { DiscoveryQuestions } from "@/components/DiscoveryQuestions";
+import type { DiscoverySource } from "@shared/discovery-questions";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -203,6 +205,7 @@ export default function AnalysisPage() {
   const section = useReportSection();
   const targetTab = section === "channels" ? "strategy" : ["recommendation","roadmap","approval"].includes(section) ? "sow" : "overview";
   const [reportTab, setReportTab] = useState(targetTab);
+  const [discoverySource, setDiscoverySource] = useState<DiscoverySource | null>(null);
 
   const q = useQuery<Analysis>({
     queryKey: ["/api/analyses", id],
@@ -220,6 +223,14 @@ export default function AnalysisPage() {
   });
 
   const analysis = q.data;
+  useEffect(() => {
+    if (!discoverySource || reportTab !== discoverySource.tab) return;
+    const frame = requestAnimationFrame(() => {
+      revealReportSection(discoverySource.elementId);
+      setDiscoverySource(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [discoverySource, reportTab]);
   useEffect(() => { setReportTab(targetTab); }, [section, id, targetTab]);
   useEffect(() => {
     if (!analysis || !section || reportTab !== targetTab) return;
@@ -433,6 +444,11 @@ export default function AnalysisPage() {
             </TabsContent>
           </Tabs>
         )}
+
+        {isDone && <DiscoveryQuestions analysis={analysis} onOpenSource={source => {
+          setReportTab(source.tab);
+          setDiscoverySource(source);
+        }}/>}
 
         {isDone && (
           <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
