@@ -4,6 +4,7 @@ import type { Server } from "node:http";
 import { storage } from "./storage";
 import { intakeSchema, assumptionsSchema } from "@shared/schema";
 import { runPipeline } from "./pipeline";
+import { missingStrategyParts, recoverBrokenStrategy } from "./strategy-recovery";
 import { generateSwot } from "./swot";
 import { generatePestel } from "./pestel";
 import { generatePorters } from "./porters";
@@ -222,6 +223,30 @@ export async function registerRoutes(
     runPipeline(req.params.id).catch((err) => console.error("[pipeline] regenerate fatal", err));
     const updated = await storage.getAnalysis(req.params.id);
     res.status(202).json(updated);
+  });
+
+  // Repair a saved strategy whose later sections were swallowed into
+  // positioningGaps (model returned the rest of the object as one string).
+  // No AI call, no cost: it re-reads the saved text and touches only `strategy`.
+  app.post("/api/analyses/:id/repair-strategy", async (req, res) => {
+    const existing = await storage.getAnalysis(req.params.id);
+    if (!existing) return res.status(404).json({ error: "Not found" });
+    if (existing.status !== "done") return res.status(400).json({ error: "Analysis must be complete before repairing strategy" });
+    let current: any = null;
+    try {
+      current = typeof existing.strategy === "string" ? JSON.parse(existing.strategy) : existing.strategy;
+    } catch {
+      return res.status(422).json({ repaired: false, error: "Saved strategy is not valid JSON" });
+    }
+    const missingBefore = missingStrategyParts(current);
+    if (missingBefore.length === 0) return res.json({ repaired: false, reason: "Strategy is already complete" });
+    const recovered = recoverBrokenStrategy(current);
+    if (!recovered) {
+      return res.status(422).json({ repaired: false, missing: missingBefore, error: "Could not recover from saved text; use Regenerate" });
+    }
+    await storage.updateAnalysis(req.params.id, { strategy: JSON.stringify(recovered) } as any);
+    console.log(`[repair-strategy] ${req.params.id} recovered: ${missingBefore.join(",")}`);
+    res.json({ repaired: true, recoveredParts: missingBefore });
   });
 
   // Regenerate ONLY the strategic frameworks (SWOT, PESTEL, Porter's, Customer
