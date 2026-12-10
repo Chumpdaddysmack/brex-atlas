@@ -78,12 +78,29 @@ export function missingStrategyParts(strategy: any): string[] {
  * semicolon/newline separators inside the blob. Returns null if it cannot
  * produce a complete strategy.
  */
+/**
+ * The old comma-split salvage trimmed the space after every comma inside the
+ * recovered text ("traffic, stand up" became "traffic,stand up"). Put a single
+ * space back after a comma that is directly followed by a letter or opening
+ * quote/bracket. Numbers such as "$2,295" are untouched. Idempotent.
+ */
+export function respaceProse<T>(value: T): T {
+  if (typeof value === "string") {
+    return value.replace(/,(?=[A-Za-z(\u201c"'])/g, ", ") as unknown as T;
+  }
+  if (Array.isArray(value)) return value.map((v) => respaceProse(v)) as unknown as T;
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, respaceProse(v)])) as T;
+  }
+  return value;
+}
+
 export function recoverBrokenStrategy(strategy: any): Record<string, any> | null {
   if (!strategy || typeof strategy !== "object" || !Array.isArray(strategy.positioningGaps)) return null;
   const rejoined = strategy.positioningGaps.map((p: unknown) => String(p)).join(",");
   const recovered = recoverEmbeddedFields("positioningGaps", rejoined);
   if (!recovered) return null;
   const merged: Record<string, any> = { ...strategy };
-  for (const [k, v] of Object.entries(recovered)) merged[k] = v;
+  for (const [k, v] of Object.entries(recovered)) merged[k] = respaceProse(v);
   return missingStrategyParts(merged).length === 0 ? merged : null;
 }
