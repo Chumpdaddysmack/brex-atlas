@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { missingStrategyParts, recoverBrokenStrategy, recoverEmbeddedFields } from "./strategy-recovery";
+import { missingStrategyParts, recoverBrokenStrategy, recoverEmbeddedFields, respaceProse } from "./strategy-recovery";
 import { sanitizeLlmJson } from "./llm";
 
 const complete = {
@@ -66,3 +66,17 @@ for (const name of ["pss", "shadow"]) {
     assert.ok(fixed.icp.summary.length > 50);
   });
 }
+
+test("respaceProse restores spaces after commas but leaves numbers alone", () => {
+  assert.equal(respaceProse("traffic,stand up and outreach,double down"), "traffic, stand up and outreach, double down");
+  assert.equal(respaceProse("Reserve a Seat — $2,295/rep"), "Reserve a Seat — $2,295/rep");
+  assert.equal(respaceProse("already, spaced"), "already, spaced");
+  assert.deepEqual(respaceProse({ a: ["x,y"], n: 3 }), { a: ["x, y"], n: 3 });
+});
+
+test("recovered saved strategy has normal comma spacing", { skip: !existsSync(".fixtures/pss.json") }, () => {
+  const saved = JSON.parse(JSON.parse(readFileSync(".fixtures/pss.json", "utf8")).strategy);
+  const fixed = recoverBrokenStrategy(saved)!;
+  assert.ok(!/,[A-Za-z]/.test(JSON.stringify(fixed.quickWins.concat(fixed.messagingRecommendations, fixed.aeoRecommendations))));
+  assert.ok(fixed.quickWins.some((q: string) => q.includes("$2,295")));
+});

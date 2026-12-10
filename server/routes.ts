@@ -4,7 +4,7 @@ import type { Server } from "node:http";
 import { storage } from "./storage";
 import { intakeSchema, assumptionsSchema } from "@shared/schema";
 import { runPipeline } from "./pipeline";
-import { missingStrategyParts, recoverBrokenStrategy } from "./strategy-recovery";
+import { missingStrategyParts, recoverBrokenStrategy, respaceProse } from "./strategy-recovery";
 import { generateSwot } from "./swot";
 import { generatePestel } from "./pestel";
 import { generatePorters } from "./porters";
@@ -239,7 +239,17 @@ export async function registerRoutes(
       return res.status(422).json({ repaired: false, error: "Saved strategy is not valid JSON" });
     }
     const missingBefore = missingStrategyParts(current);
-    if (missingBefore.length === 0) return res.json({ repaired: false, reason: "Strategy is already complete" });
+    if (missingBefore.length === 0) {
+      // One-off clean-up for strategies repaired by the first version of this
+      // endpoint, which dropped the space after commas. Opt-in: ?respace=1.
+      if (req.query.respace === "1") {
+        const { icp, ...rest } = current;
+        const respaced = { icp, ...respaceProse(rest) };
+        await storage.updateAnalysis(req.params.id, { strategy: JSON.stringify(respaced) } as any);
+        return res.json({ repaired: true, respaced: true });
+      }
+      return res.json({ repaired: false, reason: "Strategy is already complete" });
+    }
     const recovered = recoverBrokenStrategy(current);
     if (!recovered) {
       return res.status(422).json({ repaired: false, missing: missingBefore, error: "Could not recover from saved text; use Regenerate" });
