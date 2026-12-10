@@ -6,7 +6,6 @@ import { generatePorters } from "./porters";
 import { generateCustomerInsights } from "./customer-insights";
 import { injectRationale } from "./rationale";
 import { generateCompanyProfile } from "./company-profile";
-import { missingStrategyParts, recoverBrokenStrategy } from "./strategy-recovery";
 import { ENGAGEMENT_PROMPT, currentOfferSow } from "@shared/engagement-terms";
 import { PACKAGE_PROMPT, PRICING_VERSION, packageFor } from "@shared/service-packages";
 import type { SwotAnalysis, PestelAnalysis, PortersFiveForces, CustomerInsights, Strategy, SOW, Extraction, Competitor, Assumptions } from "@shared/schema";
@@ -205,27 +204,12 @@ export async function runPipeline(id: string) {
     });
 
     // Stage 3: Strategy — assumptions grounding is CRITICAL here for ROI math
-    // Retry when the model drops or garbles sections; never save an incomplete
-    // strategy as a finished report.
-    const STRATEGY_ATTEMPTS = 3;
-    let strategy: any = null;
-    let strategyMissing: string[] = [];
-    for (let attempt = 1; attempt <= STRATEGY_ATTEMPTS; attempt++) {
-      let candidate: any = await llmJson(
-        SYS_STRATEGY,
-        `Client: ${record.clientName}\nGoals: ${record.goals ?? "(not specified)"}\nRevenue band: ${record.revenueBand ?? "(not specified)"}\nBudget band: ${record.budgetBand ?? "(not specified)"}${assumptionsBlock}\n\nEXTRACTION:\n${JSON.stringify(extraction).slice(0, 5000)}\n\nCOMPETITORS:\n${JSON.stringify(competitors).slice(0, 5000)}`,
-        12000,
-        SCHEMA_STRATEGY,
-      );
-      if (missingStrategyParts(candidate).length > 0) candidate = recoverBrokenStrategy(candidate) ?? candidate;
-      strategyMissing = missingStrategyParts(candidate);
-      strategy = candidate;
-      if (strategyMissing.length === 0) break;
-      console.warn(`[pipeline] strategy attempt ${attempt}/${STRATEGY_ATTEMPTS} incomplete for ${record.clientName}: missing ${strategyMissing.join(", ")}`);
-    }
-    if (strategyMissing.length > 0) {
-      throw new Error(`Strategy incomplete after ${STRATEGY_ATTEMPTS} attempts (missing: ${strategyMissing.join(", ")}). Use Regenerate to retry.`);
-    }
+    const strategy = await llmJson(
+      SYS_STRATEGY,
+      `Client: ${record.clientName}\nGoals: ${record.goals ?? "(not specified)"}\nRevenue band: ${record.revenueBand ?? "(not specified)"}\nBudget band: ${record.budgetBand ?? "(not specified)"}${assumptionsBlock}\n\nEXTRACTION:\n${JSON.stringify(extraction).slice(0, 5000)}\n\nCOMPETITORS:\n${JSON.stringify(competitors).slice(0, 5000)}`,
+      12000,
+      SCHEMA_STRATEGY,
+    );
 
     await storage.updateAnalysis(id, {
       progress: 85,

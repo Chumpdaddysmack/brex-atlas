@@ -5,7 +5,6 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { jsonrepair } from "jsonrepair";
-import { recoverEmbeddedFields } from "./strategy-recovery";
 
 const customCredToken = process.env.CUSTOM_CRED_API_ANTHROPIC_COM_TOKEN ?? "";
 const customCredUrl = process.env.CUSTOM_CRED_API_ANTHROPIC_COM_URL ?? "";
@@ -125,18 +124,7 @@ export function sanitizeLlmJson(node: any): any {
   if (node && typeof node === "object") {
     const withReclaimed = reclaimOrphanItemKeys(node);
     const out: any = {};
-    // Sibling keys the model packed inside one string field (see strategy-recovery.ts).
-    const embedded: Record<string, any> = {};
     for (const [k, v] of Object.entries(withReclaimed)) {
-      if (ARRAY_STRING_FIELDS.has(k) && typeof v === "string") {
-        const recovered = recoverEmbeddedFields(k, v);
-        if (recovered) {
-          console.warn(`[llm] recovered ${Object.keys(recovered).length} field(s) embedded in '${k}': ${Object.keys(recovered).join(",")}`);
-          out[k] = sanitizeLlmJson(recovered[k]);
-          for (const [ek, ev] of Object.entries(recovered)) if (ek !== k) embedded[ek] = ev;
-          continue;
-        }
-      }
       if (ARRAY_STRING_FIELDS.has(k) && !Array.isArray(v)) {
         console.warn(`[llm] coercing malformed '${k}' from ${typeof v} to []. value=${JSON.stringify(v).slice(0, 120)}`);
         // If it's a string that looks like a delimited list, try to salvage.
@@ -149,11 +137,6 @@ export function sanitizeLlmJson(node: any): any {
       } else {
         out[k] = sanitizeLlmJson(v);
       }
-    }
-    for (const [ek, ev] of Object.entries(embedded)) {
-      const existing = out[ek];
-      const empty = existing === undefined || (Array.isArray(existing) && existing.length === 0);
-      if (empty) out[ek] = sanitizeLlmJson(ev);
     }
     return out;
   }
